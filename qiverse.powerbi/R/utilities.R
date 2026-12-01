@@ -12,7 +12,7 @@ get_cluster_url <- function(access_token = NULL) {
     ) |>
     httr::content()
 
-  cluster_details$clusterUrl
+  gsub("https://", "", cluster_details$clusterUrl, fixed = TRUE)
 }
 
 .bind_rows_base <- function(df_list) {
