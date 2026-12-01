@@ -17,9 +17,10 @@ get_dataflow_metadata <- function(
   # have its name. As such, we request the metadata of all dataflows that we
   # have access to and filter the results
   all_dataflows <- httr::GET(
-    url = paste0(cluster_url, "/metadata/v201901/gallery/dataflows"),
+    url = paste0("https://", cluster_url, "/metadata/v201901/gallery/dataflows"),
     config = get_auth_header(access_token),
-    httr::content_type_json()
+    httr::content_type_json(),
+    httr::config(noproxy = cluster_url)
   ) |>
     httr::content()
 
@@ -63,15 +64,18 @@ get_table_metadata <- function(dataflow_id, table_name, access_token = NULL) {
   access_token <- init_access_token(access_token)
   # Now we can request detailed metadata for the dataflow, including column names
   # and types, as well the storage location of the actual CSV file
+  cluster_url <- get_cluster_url(access_token)
   all_tables <- httr::GET(
     url = paste0(
-      get_cluster_url(access_token),
+      "https://",
+      cluster_url,
       "/metadata/v201606/cdsa/dataflows/",
       dataflow_id,
       "/contentandcache"
     ),
     config = get_auth_header(access_token),
-    httr::content_type_json()
+    httr::content_type_json(),
+    httr::config(noproxy = cluster_url)
   ) |>
     httr::content()
 
@@ -94,9 +98,11 @@ get_sas_key <- function(dataflow_id, table_name, access_token = NULL) {
   # access token to request a Shared Access Signature (SAS). This SAS summarises
   # the extent of data that we are allowed to access, and the length of time
   # that it is valid for use.
+  cluster_url <- get_cluster_url(access_token)
   sas_query <- httr::POST(
     url = paste0(
-      get_cluster_url(access_token),
+      "https://",
+      cluster_url,
       "/metadata/v201606/cdsa/dataflows/",
       dataflow_id,
       "/storageAccess"
@@ -110,7 +116,8 @@ get_sas_key <- function(dataflow_id, table_name, access_token = NULL) {
       auto_unbox = TRUE
     ),
     config = get_auth_header(access_token),
-    httr::content_type_json()
+    httr::content_type_json(),
+    httr::config(noproxy = cluster_url)
   ) |>
     httr::content()
 
