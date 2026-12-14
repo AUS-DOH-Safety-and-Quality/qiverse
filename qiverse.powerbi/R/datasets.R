@@ -83,7 +83,7 @@ list_datasets <- function(workspace, access_token = NULL) {
 #' @param workspace Name of the workspace containing dataflow
 #' @param dataset Name of the dataset containing table
 #' @param table Name of the table to download
-#' @param method The API to use for downloading the table. Valid values are "arrow" (the default), 
+#' @param method The API to use for downloading the table. Valid values are "arrow" (the default),
 #' XMLA" and "REST"
 #' @param access_token Token for authorising the connection to PowerBI. Valid options are:
 #' \itemize{
@@ -216,35 +216,49 @@ execute_arrow_query_impl <- function(
     "/executeDaxQueries"
   )
 
+  if (length(query) > 1) {
+    query <- paste(query, collapse = "\n")
+  }
+
   arrow_query <- httr::POST(
     url = query_url,
     body = jsonlite::toJSON(list(query = query), auto_unbox = TRUE),
     config = httr::add_headers(Authorization = paste("Bearer", access_token)),
     httr::content_type_json()
   ) |>
-    httr::content(as = "raw") |>
-    arrow::read_ipc_stream(as_data_frame = FALSE)
+    httr::content(as = "raw")
 
-  if (!is.null(arrow_query$metadata$IsError)) {
-    if (arrow_query$metadata$IsError == "true") {
-      stop("Query returned error:\n", arrow_query$metadata$FaultString, call. = FALSE)
+  input <- arrow::BufferReader$create(arrow_query)
+  size <- input$GetSize()
+  results <- list()
+
+  while (input$tell() < size) {
+    reader <- arrow::RecordBatchStreamReader$create(input)
+    result <- reader$read_table()
+
+    if (!is.null(result$metadata$IsError)) {
+      if (result$metadata$IsError == "true") {
+        stop("Query returned error:\n", result$metadata$FaultString, call. = FALSE)
+      }
     }
+
+    # PBI returns data as 'dictionary' types (e.g., dictionary<double>), which get converted to 'factor' types by R
+    # Need to extract the target type and update the schema before converting to R
+    fields <- result$schema$fields
+    for (i in seq_along(fields)) {
+      if (inherits(fields[[i]]$type, "DictionaryType")) {
+        fields[[i]] <- arrow::field(fields[[i]]$name, fields[[i]]$type$value_type)
+      }
+    }
+    results[[length(results) + 1L]] <- result$cast(arrow::schema(fields))$to_data_frame() |>
+      clean_dataset_names()
   }
 
-  # PBI returns data as 'dictionary' types (e.g., dictionary<double>), which get converted to 'factor' types by R
-  # Need to extract the target type and update the schema before converting to R
-  schema_types <- strsplit(utils::capture.output(arrow_query$schema)[-1], ":")
-  new_schema <- lapply(schema_types, \(comps) {
-    type <- gsub(".*values=([a-zA-Z0-9]+)(\\[[a-z]+\\])?,.*", "\\1", comps[2])
-    # The 'double' alias isn't exported by the arrow package, so replace with 'float64'
-    type <- gsub("double", "float64", type)
-    # Extract and call the appropriate 'type' function (e.g., `arrow::float64()`)
-    getExportedValue("arrow", type)()
-  }) |>
-    stats::setNames(sapply(schema_types, \(x) trimws(x[1])))
-
-  arrow_query$cast(target_schema = arrow::schema(new_schema))$to_data_frame() |>
-    clean_dataset_names()
+  if (length(results) == 1L) {
+    return(results[[1]])
+  } else {
+    return(results)
+  }
 }
 
 execute_rest_query_impl <- function(dataset_id, query, access_token = NULL) {
