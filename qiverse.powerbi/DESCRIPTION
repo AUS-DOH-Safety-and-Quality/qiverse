@@ -1,6 +1,6 @@
 Package: qiverse.powerbi
 Title: PowerBI Connectivity
-Version: 0.0.23
+Version: 0.0.24
 Authors@R:
     person(given = "Healthcare Quality Intelligence Unit (Western Australia Health)",
     family = "",
@@ -26,5 +26,5 @@ Suggests:
   rmarkdown,
   testthat (>= 3.0.0)
 VignetteBuilder: knitr
-Config/roxygen2/version: 8.1.0
+Config/roxygen2/version: 8.1.2
 Additional_repositories: https://aus-doh-safety-and-quality.r-universe.dev/
