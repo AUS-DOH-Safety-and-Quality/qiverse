@@ -180,7 +180,7 @@ execute_arrow_query <- function(
   query,
   access_token = NULL
 ) {
-  .check_suggests("arrow")
+  .check_suggests("nanoarrow")
   access_token <- init_access_token(access_token)
   dataset_metadata <- list_datasets(workspace, access_token)
   if (!(dataset %in% dataset_metadata$Dataset)) {
@@ -228,29 +228,20 @@ execute_arrow_query_impl <- function(
   ) |>
     httr::content(as = "raw")
 
-  input <- arrow::BufferReader$create(arrow_query)
-  size <- input$GetSize()
+  # Response is one IPC stream per query, concatenated
+  input <- rawConnection(arrow_query, "rb")
+  on.exit(close(input))
   results <- list()
 
-  while (input$tell() < size) {
-    reader <- arrow::RecordBatchStreamReader$create(input)
-    result <- reader$read_table()
+  while (seek(input) < length(arrow_query)) {
+    stream <- nanoarrow::read_nanoarrow(input)
+    metadata <- stream$get_schema()$metadata
 
-    if (!is.null(result$metadata$IsError)) {
-      if (result$metadata$IsError == "true") {
-        stop("Query returned error:\n", result$metadata$FaultString, call. = FALSE)
-      }
+    if (identical(metadata$IsError, "true")) {
+      stop("Query returned error:\n", metadata$FaultString, call. = FALSE)
     }
 
-    # PBI returns data as 'dictionary' types (e.g., dictionary<double>), which get converted to 'factor' types by R
-    # Need to extract the target type and update the schema before converting to R
-    fields <- result$schema$fields
-    for (i in seq_along(fields)) {
-      if (inherits(fields[[i]]$type, "DictionaryType")) {
-        fields[[i]] <- arrow::field(fields[[i]]$name, fields[[i]]$type$value_type)
-      }
-    }
-    results[[length(results) + 1L]] <- result$cast(arrow::schema(fields))$to_data_frame() |>
+    results[[length(results) + 1L]] <- as.data.frame(stream) |>
       clean_dataset_names()
   }
 

@@ -19,7 +19,7 @@ Imports:
   jsonlite
 Suggests:
   qiverse.azure,
-  arrow,
+  nanoarrow (>= 0.9.0),
   zlib,
   xml2,
   knitr,
