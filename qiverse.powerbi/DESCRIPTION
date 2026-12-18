@@ -1,6 +1,6 @@
 Package: qiverse.powerbi
 Title: PowerBI Connectivity
-Version: 0.0.24
+Version: 0.0.25
 Authors@R:
     person(given = "Healthcare Quality Intelligence Unit (Western Australia Health)",
     family = "",
@@ -19,7 +19,7 @@ Imports:
   jsonlite
 Suggests:
   qiverse.azure,
-  arrow,
+  nanoarrow (>= 0.9.0),
   zlib,
   xml2,
   knitr,
