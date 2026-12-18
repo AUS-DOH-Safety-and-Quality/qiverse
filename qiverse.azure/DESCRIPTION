@@ -1,6 +1,6 @@
 Package: qiverse.azure
 Title: PowerBI, Sharepoint and Snowflake Connectivity
-Version: 0.0.6
+Version: 0.0.7
 Authors@R:
     person(given = "Healthcare Quality Intelligence Unit (Western Australia Health)",
     family = "",
@@ -16,14 +16,12 @@ BugReports: https://github.com/AUS-DOH-Safety-and-Quality/qiverse/issues
 Imports:
   httr,
   jsonlite,
-  AzureAuth
+  AzureAuth (>= 1.3.6)
 Suggests:
   AzureKeyVault,
   knitr,
   rmarkdown,
   testthat (>= 3.0.0),
   SparkR
-Remotes:
-  andrjohns/AzureAuth@form-post
 VignetteBuilder: knitr
 Config/roxygen2/version: 8.1.0
